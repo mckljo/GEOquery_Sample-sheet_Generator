@@ -1,0 +1,157 @@
+
+```{r, backend}
+get_idats_cached <- function(gse_id, save_path) {
+
+  ## ---- Packages ----
+  pkgs <- c("GEOquery", "R.utils")
+  for (p in pkgs) {
+    if (!requireNamespace(p, quietly = TRUE)) {
+      stop("Please install missing package: ", p)
+    }
+  }
+
+  library(GEOquery)
+  library(R.utils)
+
+  ## ---- Directories ----
+  base_dir <- file.path(save_path, gse_id)
+  supp_dir <- file.path(base_dir, "supplementary")
+  idat_dir <- file.path(base_dir, "idat")
+
+  dir.create(supp_dir, recursive = TRUE, showWarnings = FALSE)
+  dir.create(idat_dir, recursive = TRUE, showWarnings = FALSE)
+
+  ## ---- Early exit if IDATs already exist ----
+  existing_idats <- list.files(idat_dir, pattern = "\\.idat$", full.names = TRUE)
+  if (length(existing_idats) > 0) {
+    message("IDAT files already present — skipping download")
+    return(invisible(existing_idats))
+  }
+
+  ## ---- Download supplementary files ----
+  message("Downloading supplementary files for ", gse_id)
+
+  GEOquery::getGEOSuppFiles(
+    gse_id,
+    makeDirectory = FALSE,
+    baseDir = supp_dir
+  )
+
+  ## ---- Locate RAW tar archives ----
+  all_files <- list.files(supp_dir, full.names = TRUE, recursive = FALSE)
+  tar_files <- all_files[grepl("\\.tar$|\\.tar\\.gz$", all_files)]
+
+  if (length(tar_files) == 0) {
+    stop("No RAW tar archives found for ", gse_id)
+  }
+
+  ## ---- Extract tar archives ----
+  message("Extracting RAW tar archive(s)")
+
+  for (tarfile in tar_files) {
+    utils::untar(tarfile, exdir = supp_dir)
+  }
+
+  ## ---- Find .idat.gz only (ignore .txt.gz) ----
+  extracted_files <- list.files(supp_dir, recursive = TRUE, full.names = TRUE)
+  idat_gz <- extracted_files[grepl("\\.idat\\.gz$", extracted_files)]
+
+  if (length(idat_gz) == 0) {
+    stop("No .idat.gz files found after extraction")
+  }
+
+  ## ---- Gunzip to idat/ ----
+  message("Unzipping IDAT files")
+
+  for (f in idat_gz) {
+    out <- file.path(idat_dir, sub("\\.gz$", "", basename(f)))
+    R.utils::gunzip(f, destname = out, overwrite = TRUE, remove = FALSE)
+  }
+
+  ## ---- Final check ----
+  idats <- list.files(idat_dir, pattern = "\\.idat$", full.names = TRUE)
+
+  if (length(idats) == 0) {
+    stop("Extraction completed but no IDAT files were produced")
+  }
+
+  message(length(idats), " IDAT files ready")
+
+  return(invisible(idats))
+}
+```
+
+
+```{r, for user input}
+# Download expression data
+gse <- get_geo_cached(
+  gse_id = "GSE49149",
+  save_path = "/Users/AORUS/Documents/Array-based-Pipeline-testing-27-4-26/"
+)
+
+# Download and unzip IDATs
+idats <- get_idats_cached(
+  gse_id = "GSE49149",
+  save_path = "/Users/AORUS/Documents/Array-based-Pipeline-testing-27-4-26/"
+)
+
+# Access expression set
+eset <- pData(gse[[1]])
+
+#subset 
+pD <- eset[, c("geo_accession", "source_name_ch1")]
+```
+
+
+```{r, sample sheet generation}
+
+library(dplyr)
+library(stringr)
+library(tidyr)
+
+## ---- Paths ----
+idat_dir <- "/Users/AORUS/Documents/Array-based-Pipeline-testing-27-4-26/GSE49149/idat/"
+output_dir <- "/Users/AORUS/Documents/Array-based-Pipeline-testing-27-4-26/GSE49149/idat/"
+
+## ---- List IDAT files ----
+idat_files <- list.files(
+  idat_dir,
+  pattern = "\\.idat$",
+  full.names = FALSE
+)
+
+## ---- Keep Red channel only ----
+red_files <- idat_files[str_detect(idat_files, "_Red\\.idat$")]
+
+## ---- Create basenames (remove _Red.idat) ----
+basenames <- str_remove(red_files, "_Red\\.idat$")
+
+## ---- Build sample info ----
+sample_info <- tibble(
+  Basename = file.path(idat_dir, basenames),
+  File = basenames
+) %>%
+  separate(
+    File,
+    into = c("Sample_Name", "Sentrix_ID", "Sentrix_Position"),
+    sep = "_",
+    remove = TRUE
+  )
+
+## ---- Join GEO phenotype data ----
+sample_sheet <- sample_info %>%
+  left_join(
+    pD,
+    by = c("Sample_Name" = "geo_accession")
+  )
+
+## ---- Write sample sheet ----
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
+write.csv(
+  sample_sheet,
+  file.path(output_dir, "Sample_sheet.csv"),
+  row.names = FALSE
+)
+
+```
