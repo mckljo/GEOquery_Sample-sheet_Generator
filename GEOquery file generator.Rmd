@@ -81,25 +81,30 @@ get_idats_cached <- function(gse_id, save_path) {
 }
 ```
 
+```{r, vewing available files within  GEO}
+supp_files <- getGEOSuppFiles('GSE74071', fetch_files = FALSE)
+head(supp_files)
+
+#if you want raw idats https://ftp.ncbi.nlm.nih.gov/geo/series/GSE74nnn/GSE74071/suppl//GSE74071_RAW.tar
+```
 
 ```{r, for user input}
-# Download expression data
-gse <- get_geo_cached(
-  gse_id = "GSE49149",
-  save_path = "/Users/AORUS/Documents/Array-based-Pipeline-testing-27-4-26/"
-)
+# Download raw data
+getGEOSuppFiles('GSE74071', fetch_files = TRUE, filter_regex = 'tar' )
 
 # Download and unzip IDATs
 idats <- get_idats_cached(
-  gse_id = "GSE49149",
-  save_path = "/Users/AORUS/Documents/Array-based-Pipeline-testing-27-4-26/"
+  gse_id = "GSE74071",
+  save_path = "/Users/AORUS/Documents/wateRmelo-benchmarking/"
 )
 
 # Access expression set
-eset <- pData(gse[[1]])
+geoMat <- getGEO('GSE74071', destdir = "/Users/AORUS/Documents/wateRmelo-benchmarking/GSE74071/",  AnnotGPL = TRUE, GSEMatrix = TRUE)
+
+pD.all <- pData(geoMat[[1]]) 
 
 #subset 
-pD <- eset[, c("geo_accession", "source_name_ch1")]
+pD <- pD.all[, c("geo_accession", "source_name_ch1")]
 ```
 
 
@@ -110,8 +115,8 @@ library(stringr)
 library(tidyr)
 
 ## ---- Paths ----
-idat_dir <- "/Users/AORUS/Documents/Array-based-Pipeline-testing-27-4-26/GSE49149/idat/"
-output_dir <- "/Users/AORUS/Documents/Array-based-Pipeline-testing-27-4-26/GSE49149/idat/"
+idat_dir <- "/Users/AORUS/Documents/wateRmelo-benchmarking/GSE74071/idat/"
+output_dir <- "/Users/AORUS/Documents/wateRmelo-benchmarking/GSE74071/idat/"
 
 ## ---- List IDAT files ----
 idat_files <- list.files(
