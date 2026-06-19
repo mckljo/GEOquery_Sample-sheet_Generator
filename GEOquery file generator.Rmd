@@ -1,4 +1,3 @@
-
 ```{r, backend}
 get_idats_cached <- function(gse_id, save_path) {
 
@@ -10,8 +9,6 @@ get_idats_cached <- function(gse_id, save_path) {
     }
   }
 
-  library(GEOquery)
-  library(R.utils)
 
   ## ---- Directories ----
   base_dir <- file.path(save_path, gse_id)
@@ -89,22 +86,31 @@ head(supp_files)
 ```
 
 ```{r, for user input}
+
+library(GEOquery)
+library(R.utils)
+
 # Download raw data
-getGEOSuppFiles('GSE74071', fetch_files = TRUE, filter_regex = 'tar' )
+getGEOSuppFiles('GSE134217', fetch_files = TRUE, filter_regex = 'tar', baseDir = "Downloads/")
 
 # Download and unzip IDATs
 idats <- get_idats_cached(
-  gse_id = "GSE74071",
-  save_path = "/Users/AORUS/Documents/wateRmelo-benchmarking/"
+  gse_id = "GSE134217",
+  save_path = "Downloads/"
 )
 
 # Access expression set
-geoMat <- getGEO('GSE74071', destdir = "/Users/AORUS/Documents/wateRmelo-benchmarking/GSE74071/",  AnnotGPL = TRUE, GSEMatrix = TRUE)
+geoMat <- getGEO('GSE134217', destdir = "Downloads/GSE134217/",  AnnotGPL = TRUE, GSEMatrix = TRUE)
 
 pD.all <- pData(geoMat[[1]]) 
 
 #subset 
-pD <- pD.all[, c("geo_accession", "source_name_ch1")]
+pD <- pD.all[, c("geo_accession", "source_name_ch1", "platform_id")]
+
+target_samples <- c("GSM3939025", "GSM3939026", "GSM3939027")
+
+pD <- pD[rownames(pD) %in% target_samples, ]
+
 ```
 
 
@@ -115,8 +121,8 @@ library(stringr)
 library(tidyr)
 
 ## ---- Paths ----
-idat_dir <- "/Users/AORUS/Documents/wateRmelo-benchmarking/GSE74071/idat/"
-output_dir <- "/Users/AORUS/Documents/wateRmelo-benchmarking/GSE74071/idat/"
+idat_dir <- "Downloads/GSE134217/idat"
+output_dir <- "Downloads/GSE134217/idat"
 
 ## ---- List IDAT files ----
 idat_files <- list.files(
@@ -160,3 +166,4 @@ write.csv(
 )
 
 ```
+
